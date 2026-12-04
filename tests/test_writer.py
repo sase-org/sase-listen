@@ -320,6 +320,26 @@ def test_gemini_request_shape_and_response_metadata() -> None:
     assert reply.output_tokens == 34
 
 
+def test_gemini_client_pins_api_version_and_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from google import genai
+
+    recorded: dict[str, object] = {}
+
+    def client_factory(*, api_key: str, http_options: object) -> object:
+        recorded["api_key"] = api_key
+        recorded["http_options"] = http_options
+        return object()
+
+    monkeypatch.setattr(genai, "Client", client_factory)
+    client = GeminiWriter("k", model="m", timeout_s=123)._client()
+    options = recorded["http_options"]
+    assert client is not None
+    assert options.api_version == "v1beta"
+    assert options.timeout == 123000
+
+
 def test_gemini_error_mapping() -> None:
     unauthorized = _map_api_error(SimpleNamespace(code=403))
     assert isinstance(unauthorized, CredentialsError)

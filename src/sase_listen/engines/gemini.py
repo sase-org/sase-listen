@@ -32,6 +32,7 @@ from sase_listen.engines.base import (
     TransientEngineError,
     is_invalid_api_key,
 )
+from sase_listen.engines.gemini_client import new_gemini_client
 
 #: Fallback voice when a profile names none (e.g. `gemini-lite`).
 DEFAULT_VOICE = "Charon"
@@ -190,9 +191,7 @@ class GeminiEngine:
     def _client(self) -> Any:
         if self._client_factory is not None:
             return self._client_factory(self._api_key)
-        from google.genai import Client
-
-        return Client(api_key=self._api_key)
+        return new_gemini_client(self._api_key)
 
     def synthesize(self, request: SynthesisRequest) -> SynthesisResult:
         """Render text to s16le mono PCM via Gemini TTS."""

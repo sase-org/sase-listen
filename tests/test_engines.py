@@ -32,6 +32,7 @@ from sase_listen.engines import (
     synthesize_with_retry,
 )
 from sase_listen.engines.gemini import GeminiEngine, build_interaction_body
+from sase_listen.engines.gemini_client import new_gemini_client
 from sase_listen.engines.openai import OpenAIEngine
 from sase_listen.errors import ExitCode, SaseListenError
 from sase_listen.pricing import estimate, usd_per_minute
@@ -115,6 +116,36 @@ def test_gemini_build_body_empty_style_has_no_annotations() -> None:
     body = build_interaction_body(_request(style=""))
     (content,) = body["input"][0]["content"]
     assert "annotations" not in content
+
+
+def test_gemini_engine_client_pins_api_version(monkeypatch: pytest.MonkeyPatch) -> None:
+    from google import genai
+
+    recorded: dict[str, object] = {}
+
+    def client_factory(*, api_key: str, http_options: object) -> object:
+        recorded["api_key"] = api_key
+        recorded["http_options"] = http_options
+        return object()
+
+    monkeypatch.setattr(genai, "Client", client_factory)
+    client = GeminiEngine("k")._client()
+    assert client is not None
+    assert recorded["http_options"].api_version == "v1beta"
+
+
+@pytest.mark.parametrize("api_version", [None, "v1"])
+def test_real_gemini_client_pins_api_version(
+    monkeypatch: pytest.MonkeyPatch, api_version: str | None
+) -> None:
+    if api_version is None:
+        monkeypatch.delenv("GOOGLE_GENAI_API_VERSION", raising=False)
+    else:
+        monkeypatch.setenv("GOOGLE_GENAI_API_VERSION", api_version)
+    client = new_gemini_client("test-key")
+    # Read the private SDK option deliberately: this guards the default that
+    # changed in google-genai 3.x. Client construction makes no network call.
+    assert client._api_client._http_options.api_version == "v1beta"
 
 
 def test_gemini_decodes_wav_container() -> None:
@@ -868,3 +899,19 @@ def test_live_gemini_two_sentences() -> None:
     )
     assert len(result.pcm) > 1000
     assert result.sample_rate in (8000, 16000, 22050, 24000, 44100, 48000)
+
+
+@pytest.mark.live
+def test_live_gemini_writer() -> None:
+    if os.environ.get("SASE_LISTEN_LIVE") != "1":
+        pytest.skip("needs SASE_LISTEN_LIVE=1")
+    api_key = os.environ.get("SASE_LISTEN_GEMINI_API_KEY", "")
+    if not api_key:
+        pytest.skip("needs SASE_LISTEN_GEMINI_API_KEY")
+    from sase_listen.config import WriterConfig
+    from sase_listen.writer.gemini import GeminiWriter
+
+    reply = GeminiWriter(api_key, model=WriterConfig().model).write(
+        "Answer briefly.", "In one short sentence, say hello."
+    )
+    assert reply.text.strip()

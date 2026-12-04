@@ -1,5 +1,13 @@
 # Troubleshooting
 
+## `models/<model> is not found for API version v1`
+
+google-genai 3 and newer default the Gemini Developer API to `v1`. Preview
+text models and Gemini TTS models are served on `v1beta` instead. Update
+`sase-listen` to a version that pins the API to `v1beta`. For older installs,
+set `GOOGLE_GENAI_API_VERSION=beta` for the command:
+`GOOGLE_GENAI_API_VERSION=beta sase listen render ...`.
+
 ## Progress output is garbled or too chatty
 
 The live checklist assumes a responsive terminal. When it flickers, wraps

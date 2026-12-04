@@ -81,6 +81,9 @@ writer:
   timeout_s: 300
 ```
 
+The writer and Gemini narrators always call the `v1beta` Gemini API, so
+`writer.model` may name preview models.
+
 `SASE_LISTEN_WRITER_MODEL` overrides `writer.model`. Cached scripts are reused
 when the source hash, prompt version, edition, and model match.
 

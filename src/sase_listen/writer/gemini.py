@@ -13,6 +13,7 @@ from sase_listen.engines.base import (
     TransientEngineError,
     is_invalid_api_key,
 )
+from sase_listen.engines.gemini_client import new_gemini_client
 from sase_listen.engines.retry import RetryWait, synthesize_with_retry
 from sase_listen.writer.base import WriterReply
 
@@ -110,13 +111,7 @@ class GeminiWriter:
     def _client(self) -> Any:
         if self._client_factory is not None:
             return self._client_factory(self._api_key, self.timeout_s)
-        from google import genai
-        from google.genai import types
-
-        return genai.Client(
-            api_key=self._api_key,
-            http_options=types.HttpOptions(timeout=self.timeout_s * 1000),
-        )
+        return new_gemini_client(self._api_key, timeout_ms=self.timeout_s * 1000)
 
     def _generate(self, system: str, user: str) -> WriterReply:
         from google.genai import errors

@@ -312,7 +312,10 @@ def author_script(
             raise SaseListenError(
                 f"Article script writing failed: {exc}.",
                 ExitCode.UNEXPECTED,
-                hint="Re-run the command or choose another Gemini writer model.",
+                hint=(
+                    "Re-run the command, or set writer.model (or "
+                    "SASE_LISTEN_WRITER_MODEL) to another Gemini model."
+                ),
             ) from exc
         input_tokens += reply.input_tokens
         output_tokens += reply.output_tokens
